@@ -70,6 +70,10 @@ class MainActivity : Activity() {
 
         Scheduler.scheduleAll(this)
         updateStatus()
+        // Ambil kalender ekonomi terbaru tiap aplikasi dibuka.
+        CalendarSync.refreshAsync(this) {
+            runOnUiThread { updateStatus() }
+        }
     }
 
     private fun enableNotifications() {
@@ -84,6 +88,7 @@ class MainActivity : Activity() {
             }
         }
         Scheduler.scheduleAll(this)
+        CalendarSync.refreshAsync(this) { runOnUiThread { updateStatus() } }
         updateStatus()
         Toast.makeText(this, "Jadwal notif event dipasang (WIB)", Toast.LENGTH_SHORT).show()
     }
@@ -91,7 +96,9 @@ class MainActivity : Activity() {
     private fun updateStatus() {
         val notif = if (Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) "izin notif OK" else "izin notif belum diberikan"
         val exact = if (Scheduler.canExact(this)) "alarm tepat OK" else "alarm tepat belum diizinkan"
-        status.text = "Terminal XAU v1.1 • $notif • $exact\nGDP Inggris 11 Des 14.00 WIB • Waller 12 Des 02.00 WIB. Buy/sell dinilai dari berita + chart."
+        val cal = CalendarSync.lastStatus(this)
+        status.text = "Terminal XAU v1.1 • $notif • $exact\nGDP Inggris 11 Des 14.00 WIB • Waller 12 Des 02.00 WIB." +
+            if (cal.isNotEmpty()) "\n$cal" else "\nKalender harian: mengambil data..."
     }
 
     override fun onResume() {

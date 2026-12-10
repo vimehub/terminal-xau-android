@@ -51,28 +51,52 @@ object Scheduler {
         return am.canScheduleExactAlarms()
     }
 
-    fun scheduleAll(context: Context) {
+    fun scheduleAt(context: Context, id: Int, time: Long, title: String, body: String) {
+        if (time <= System.currentTimeMillis()) return
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(context, AlarmReceiver::class.java).apply {
+            putExtra("id", id)
+            putExtra("title", title)
+            putExtra("body", body)
+        }
+        val pi = PendingIntent.getBroadcast(
+            context, id, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (canExact(context)) {
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, pi)
+        } else {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, pi)
+        }
+    }
+
+    /** Alarm harian 00.05 WIB untuk mengambil kalender ekonomi terbaru. */
+    fun scheduleDailyRefresh(context: Context) {
+        val zone = ZoneId.of("Asia/Jakarta")
+        val now = java.time.ZonedDateTime.now(zone)
+        var next = now.toLocalDate().atTime(0, 5).atZone(zone)
+        if (!next.isAfter(now)) next = next.plusDays(1)
+        val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val pi = PendingIntent.getBroadcast(
+            context, 9001, Intent(context, RefreshReceiver::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val time = next.toInstant().toEpochMilli()
+        if (canExact(context)) {
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, pi)
+        } else {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, pi)
+        }
+    }
+
+    fun scheduleAll(context: Context) {
         val zone = ZoneId.of("Asia/Jakarta")
         for (stage in Stages.all) {
             val time = LocalDateTime.of(stage.year, stage.month, stage.day, stage.hour, stage.minute)
                 .atZone(zone).toInstant().toEpochMilli()
-            if (time <= System.currentTimeMillis()) continue
-            val intent = Intent(context, AlarmReceiver::class.java).apply {
-                putExtra("id", stage.id)
-                putExtra("title", stage.title)
-                putExtra("body", stage.body)
-            }
-            val pi = PendingIntent.getBroadcast(
-                context, stage.id, intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            if (canExact(context)) {
-                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, pi)
-            } else {
-                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, pi)
-            }
+            scheduleAt(context, stage.id, time, stage.title, stage.body)
         }
+        scheduleDailyRefresh(context)
     }
 }
 
@@ -131,5 +155,6 @@ class AlarmReceiver : BroadcastReceiver() {
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         Scheduler.scheduleAll(context)
+        CalendarSync.refreshAsync(context)
     }
 }

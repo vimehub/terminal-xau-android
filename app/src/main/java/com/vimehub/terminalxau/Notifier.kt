@@ -1,0 +1,116 @@
+package com.vimehub.terminalxau
+
+import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import android.os.Build
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+data class Stage(val id: Int, val hour: Int, val minute: Int, val title: String, val body: String)
+
+object Stages {
+    val all = listOf(
+        Stage(1, 20, 25, "CPI 5 menit lagi (20.25 WIB)", "Siap-siap, jangan entry baru. Tunggu CPI rilis 20.30 WIB."),
+        Stage(2, 20, 30, "CPI AS rilis (20.30 WIB)", "Angka CPI keluar. Jangan kejar spike pertama, tunggu candle M5 tutup 20.35."),
+        Stage(3, 20, 35, "Nilai arah buy/sell (20.35 WIB)", "Candle M5 pertama tutup. Nilai CPI + chart: buy, sell, atau tunggu. Bukan order otomatis."),
+        Stage(4, 20, 45, "Evaluasi CPI (20.45 WIB)", "Evaluasi posisi/arah. Jangan kejar harga kalau sudah jauh.")
+    )
+}
+
+object Scheduler {
+    fun canExact(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < 31) return true
+        val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        return am.canScheduleExactAlarms()
+    }
+
+    fun scheduleAll(context: Context) {
+        val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val zone = ZoneId.of("Asia/Jakarta")
+        for (stage in Stages.all) {
+            val time = LocalDateTime.of(2026, 12, 10, stage.hour, stage.minute)
+                .atZone(zone).toInstant().toEpochMilli()
+            if (time <= System.currentTimeMillis()) continue
+            val intent = Intent(context, AlarmReceiver::class.java).apply {
+                putExtra("id", stage.id)
+                putExtra("title", stage.title)
+                putExtra("body", stage.body)
+            }
+            val pi = PendingIntent.getBroadcast(
+                context, stage.id, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            if (canExact(context)) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, pi)
+            } else {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, pi)
+            }
+        }
+    }
+}
+
+object Notifier {
+    private const val CHANNEL = "terminal_xau_event"
+
+    fun createChannel(context: Context) {
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (nm.getNotificationChannel(CHANNEL) != null) return
+        val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        val attrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        val channel = NotificationChannel(CHANNEL, "Pantauan Event XAU", NotificationManager.IMPORTANCE_HIGH).apply {
+            description = "Notifikasi jadwal buy/sell event ekonomi Terminal XAU"
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0, 300, 150, 300)
+            setSound(sound, attrs)
+        }
+        nm.createNotificationChannel(channel)
+    }
+
+    fun show(context: Context, id: Int, title: String, body: String) {
+        createChannel(context)
+        val open = PendingIntent.getActivity(
+            context, id,
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = Notification.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_launcher)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(Notification.BigTextStyle().bigText(body))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setCategory(Notification.CATEGORY_ALARM)
+            .build()
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.notify(id, notification)
+    }
+}
+
+class AlarmReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val id = intent.getIntExtra("id", 1)
+        val title = intent.getStringExtra("title") ?: "Terminal XAU"
+        val body = intent.getStringExtra("body") ?: "Cek Terminal XAU."
+        Notifier.show(context, id, title, body)
+    }
+}
+
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        Scheduler.scheduleAll(context)
+    }
+}

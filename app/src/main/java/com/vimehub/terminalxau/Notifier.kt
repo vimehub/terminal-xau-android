@@ -14,14 +14,33 @@ import android.os.Build
 import java.time.LocalDateTime
 import java.time.ZoneId
 
-data class Stage(val id: Int, val hour: Int, val minute: Int, val title: String, val body: String)
+data class Stage(
+    val id: Int,
+    val year: Int,
+    val month: Int,
+    val day: Int,
+    val hour: Int,
+    val minute: Int,
+    val title: String,
+    val body: String
+)
 
 object Stages {
     val all = listOf(
-        Stage(1, 20, 25, "CPI 5 menit lagi (20.25 WIB)", "Siap-siap, jangan entry baru. Tunggu CPI rilis 20.30 WIB."),
-        Stage(2, 20, 30, "CPI AS rilis (20.30 WIB)", "Angka CPI keluar. Jangan kejar spike pertama, tunggu candle M5 tutup 20.35."),
-        Stage(3, 20, 35, "Nilai arah buy/sell (20.35 WIB)", "Candle M5 pertama tutup. Nilai CPI + chart: buy, sell, atau tunggu. Bukan order otomatis."),
-        Stage(4, 20, 45, "Evaluasi CPI (20.45 WIB)", "Evaluasi posisi/arah. Jangan kejar harga kalau sudah jauh.")
+        // CPI AS — Kamis, 10 Desember 2026 (WIB)
+        Stage(1, 2026, 12, 10, 20, 25, "CPI 5 menit lagi (20.25 WIB)", "Siap-siap, jangan entry baru. Tunggu CPI rilis 20.30 WIB."),
+        Stage(2, 2026, 12, 10, 20, 30, "CPI AS rilis (20.30 WIB)", "Angka CPI keluar. Jangan kejar spike pertama, tunggu candle M5 tutup 20.35."),
+        Stage(3, 2026, 12, 10, 20, 35, "Nilai arah buy/sell (20.35 WIB)", "Candle M5 pertama tutup. Nilai CPI + chart: buy, sell, atau tunggu. Bukan order otomatis."),
+        Stage(4, 2026, 12, 10, 20, 45, "Evaluasi CPI (20.45 WIB)", "Evaluasi posisi/arah. Jangan kejar harga kalau sudah jauh."),
+        // GDP Inggris m/m — Jumat, 11 Desember 2026 (WIB)
+        Stage(5, 2026, 12, 11, 13, 30, "GDP Inggris 30 menit lagi (13.30 WIB)", "Siap-siap, cek chart dan lot. GDP Inggris m/m rilis 14.00 WIB."),
+        Stage(6, 2026, 12, 11, 13, 55, "GDP Inggris 5 menit lagi (13.55 WIB)", "Jangan entry baru. Tunggu GDP Inggris rilis 14.00 WIB."),
+        Stage(7, 2026, 12, 11, 14, 0, "GDP Inggris rilis (14.00 WIB)", "Angka GDP Inggris keluar. Jangan kejar spike pertama, tunggu candle M5 tutup 14.05."),
+        Stage(8, 2026, 12, 11, 14, 5, "Nilai arah buy/sell (14.05 WIB)", "Candle M5 pertama tutup. Nilai GDP Inggris + chart: buy, sell, atau tunggu. Bukan order otomatis."),
+        // Pidato FOMC Member Waller — Sabtu, 12 Desember 2026 (WIB)
+        Stage(9, 2026, 12, 12, 1, 30, "Pidato Waller 30 menit lagi (01.30 WIB)", "Siap-siap, cek chart dan lot. Pidato FOMC Member Waller mulai 02.00 dini hari WIB."),
+        Stage(10, 2026, 12, 12, 1, 55, "Pidato Waller 5 menit lagi (01.55 WIB)", "Jangan entry baru. Tunggu pidato FOMC Member Waller mulai 02.00 dini hari WIB."),
+        Stage(11, 2026, 12, 12, 2, 0, "Pidato Waller mulai (02.00 WIB)", "Pidato FOMC Member Waller mulai. Waspada gerakan emas, jangan kejar spike pertama.")
     )
 }
 
@@ -36,7 +55,7 @@ object Scheduler {
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val zone = ZoneId.of("Asia/Jakarta")
         for (stage in Stages.all) {
-            val time = LocalDateTime.of(2026, 12, 10, stage.hour, stage.minute)
+            val time = LocalDateTime.of(stage.year, stage.month, stage.day, stage.hour, stage.minute)
                 .atZone(zone).toInstant().toEpochMilli()
             if (time <= System.currentTimeMillis()) continue
             val intent = Intent(context, AlarmReceiver::class.java).apply {

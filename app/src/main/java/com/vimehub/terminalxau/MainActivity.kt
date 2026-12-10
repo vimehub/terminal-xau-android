@@ -31,7 +31,7 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.rgb(255, 248, 220))
         }
         status = TextView(this).apply {
-            text = "Terminal XAU • Notif CPI WIB: 20.25 • 20.30 • 20.35 • 20.45\nBuy/sell dinilai dari CPI + chart jam 20.35, bukan order otomatis."
+            text = "Terminal XAU v1.1 • Notif WIB: GDP Inggris 11 Des 13.30 • 13.55 • 14.00 • 14.05, Waller 12 Des 01.30 • 01.55 • 02.00\nBuy/sell dinilai dari berita + chart, bukan order otomatis."
             textSize = 15f
             setTextColor(Color.rgb(30, 30, 30))
             setPadding(28, 22, 28, 12)
@@ -49,7 +49,7 @@ class MainActivity : Activity() {
         val test = Button(this).apply {
             text = "Tes Notif"
             setOnClickListener {
-                Notifier.show(this@MainActivity, 99, "Tes notif Terminal XAU", "Notif bunyi/getar aktif. Jadwal CPI ikut jam WIB.")
+                Notifier.show(this@MainActivity, 99, "Tes notif Terminal XAU", "Notif bunyi/getar aktif. Jadwal event ikut jam WIB.")
             }
         }
         row.addView(enable, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -85,13 +85,13 @@ class MainActivity : Activity() {
         }
         Scheduler.scheduleAll(this)
         updateStatus()
-        Toast.makeText(this, "Jadwal notif CPI dipasang (WIB)", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Jadwal notif event dipasang (WIB)", Toast.LENGTH_SHORT).show()
     }
 
     private fun updateStatus() {
         val notif = if (Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) "izin notif OK" else "izin notif belum diberikan"
         val exact = if (Scheduler.canExact(this)) "alarm tepat OK" else "alarm tepat belum diizinkan"
-        status.text = "Terminal XAU • $notif • $exact\nNotif CPI WIB: 20.25 • 20.30 • 20.35 • 20.45. Buy/sell dinilai jam 20.35."
+        status.text = "Terminal XAU v1.1 • $notif • $exact\nGDP Inggris 11 Des 14.00 WIB • Waller 12 Des 02.00 WIB. Buy/sell dinilai dari berita + chart."
     }
 
     override fun onResume() {
